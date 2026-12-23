@@ -737,8 +737,36 @@ arrange(
 )`,
     },
     traps: ['Chaque section est un couple `[durée, motif]` entre crochets ; les sections sont séparées par des virgules.'],
-    see: ['fn.mask', 'fn.cat', 'genre.structure', 'js.const'],
+    see: ['fn.mask', 'fn.cat', 'fn.pick', 'genre.structure', 'js.const'],
     legacy: [['structure', 'arrange']],
+  },
+  {
+    id: 'fn.pick', t: 'pick', sub: 'choisir la section à jouer', kind: 'fn', tokens: ['pick'], doc: 'pick',
+    ess:
+      'Un motif de noms ou de numéros choisit quelle section joue : `"<a a a b>".pick({ a: A, b: B })` joue la section `A` pendant 3 cycles, puis `B` pendant 1 cycle, puis recommence.',
+    code: `const A = sound("bd*4")
+const B = sound("bd*4, ~ cp ~ cp")
+// 3 cycles de A, puis 1 cycle de B
+$: "<a a a b>".pick({ a: A, b: B })`,
+    args: [
+      ['{ nom: section }', 'la légende, entre accolades : à gauche l’étiquette écrite dans le motif, à droite la section à jouer.'],
+      ['[section, section]', 'ou une simple liste, entre crochets : on choisit alors par numéro, en comptant à partir de 0.'],
+    ],
+    why: [
+      'L’ordre du morceau tient dans un texte court, facile à modifier. Les [chevrons](mini.chevrons) `< >` donnent un cycle à chaque élément.',
+      'Avec [arrange](fn.arrange), on écrit des durées : plus simple pour un plan régulier. `pick` est plus pratique quand les sections reviennent dans un ordre irrégulier.',
+    ],
+    use: [
+      ['Par numéro, avec une liste', '$: "<0 0 0 1>".pick([sound("bd*4"), sound("bd*4, hh*8")])'],
+      ['Des étiquettes parlantes', 'const beat = sound("bd*4, hh*8")\nconst relance = sound("bd bd [bd bd] ~, ~ cp ~ cp*4")\n$: "<beat beat beat relance>".pick({ beat: beat, relance: relance })'],
+      ['Tenir une section 2 cycles avec `@`', '$: "<0@2 1@2>".pick([note("c3 e3 g3"), note("a2 c3 e3")]).sound("piano")'],
+    ],
+    traps: [
+      'Le motif va entre guillemets doubles, AVANT `.pick`.',
+      'Une section choisie ne repart pas de son début : elle continue comme si elle tournait depuis le lancement. Si elle dure plusieurs cycles, on peut donc tomber au milieu. `pickRestart` la relance du début.',
+      'Un numéro trop grand ne provoque pas d’erreur : c’est la dernière section de la liste qui joue.',
+    ],
+    see: ['fn.arrange', 'fn.cat', 'mini.chevrons', 'mini.arobase', 'js.const'],
   },
 
   /* ----------------------------- signaux ----------------------------- */
@@ -902,20 +930,29 @@ $: note("c2 g2 eb2 g2").s("sawtooth").color("cyan")._pianoroll()`,
     see: ['fn.sometimes', 'fn.firstOf', 'fn.off'],
   },
   {
-    id: 'js.const', t: 'const', sub: 'donner un nom', kind: 'js', tokens: ['const', 'let'],
-    ess: 'Range quelque chose sous un nom, pour s’en resservir plus bas.',
+    id: 'js.const', t: 'const / let', sub: 'donner un nom', kind: 'js', tokens: ['const', 'let'],
+    ess: 'Range quelque chose sous un nom, pour s’en resservir plus bas. `const` donne un nom définitif ; `let` fait la même chose, mais on peut changer le contenu ensuite.',
     code: `const grille = chord("<Am F C G>")
 $: grille.voicing().sound("piano")
 $: grille.rootNotes(2).sound("sawtooth").lpf(500)`,
     why: [
       '`const nom = …` calcule la valeur une fois et la range sous ce nom. Utiliser le nom deux fois (pour le piano et pour la basse, par exemple) garantit que les deux suivent la même grille : changer la grille à un seul endroit change tout.',
+      'Ces mots viennent de JavaScript, le langage sur lequel Strudel est construit. Avec `let`, on peut écrire plus bas `nom = …` pour remplacer le contenu ; avec `const`, la même ligne provoque une erreur. ' +
+        'Prends `const` par défaut : si tu réutilises un nom par accident, le moteur te prévient. `let` se rencontre surtout dans le code des autres.',
+      'Donner un nom ne joue rien : c’est la piste [$:](fn.dollar) qui lance le son.',
     ],
-    use: [['Nommer un rythme', 'const rythme = "x ~ x x ~ x x ~"\n$: note("c2").struct(rythme).sound("sawtooth").lpf(600)\n$: sound("hh").struct(rythme)']],
+    use: [
+      ['Nommer deux sections, puis les enchaîner', 'const A = sound("bd*4")\nconst B = sound("bd*4, ~ cp ~ cp")\n$: arrange([3, A], [1, B])'],
+      ['Avec `let` : la deuxième ligne remplace le contenu', 'let rythme = "x ~ x x ~ x x ~"\nrythme = "x*8"\n$: note("c2").struct(rythme).sound("sawtooth").lpf(600)'],
+      ['Nommer un rythme', 'const rythme = "x ~ x x ~ x x ~"\n$: note("c2").struct(rythme).sound("sawtooth").lpf(600)\n$: sound("hh").struct(rythme)'],
+    ],
     traps: [
       'Le nom s’écrit sans guillemets, sans espace et sans accent.',
-      'La ligne `const` doit être placée AVANT les pistes qui l’utilisent.',
+      'La ligne `const` ou `let` doit être placée AVANT les pistes qui l’utilisent.',
+      'Un nom ne se déclare qu’une fois : deux lignes `const A = …` dans le même code provoquent une erreur.',
+      'Majuscules et minuscules comptent : `A` et `a` sont deux noms différents.',
     ],
-    see: ['fn.dollar', 'fn.chord'],
+    see: ['fn.dollar', 'fn.arrange', 'fn.pick', 'fn.chord'],
   },
   {
     id: 'js.guillemets', t: `"…"  et  '…'`, sub: 'deux sortes de guillemets', kind: 'js', tokens: [],
